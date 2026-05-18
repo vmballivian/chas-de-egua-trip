@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chãs de Égua · Foz d'Égua · 1 noche</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    height: 100vh;
+  }
+  .sidebar {
+    background: #1e293b;
+    overflow-y: auto;
+    padding: 24px;
+    border-right: 1px solid #334155;
+  }
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    .layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: 60vh auto;
+      height: auto;
+    }
+    .sidebar {
+      order: 2;
+      border-right: none;
+      border-top: 1px solid #334155;
+      padding: 16px;
+      overflow-y: visible;
+      height: auto;
+    }
+    #map {
+      order: 1;
+      height: 60vh !important;
+      position: sticky;
+      top: 0;
+    }
+    .summary { grid-template-columns: 1fr 1fr; }
+    .scenarios { grid-template-columns: 1fr; }
+  }
+  .header {
+    border-bottom: 1px solid #334155;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+  .header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .header .subtitle {
+    font-size: 13px;
+    color: #94a3b8;
+  }
+  .summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .summary-item {
+    background: #0f172a;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+  }
+  .summary-item .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 0.5px;
+  }
+  .summary-item .value {
+    font-size: 16px;
+    font-weight: 600;
+    color: #f8fafc;
+    margin-top: 2px;
+  }
+  .day {
+    background: #0f172a;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+    border: 1px solid #334155;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .day:hover {
+    border-color: #3b82f6;
+    transform: translateX(-2px);
+  }
+  .day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .day-num {
+    font-size: 11px;
+    color: #3b82f6;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .day-date {
+    font-size: 11px;
+    color: #64748b;
+  }
+  .day-location {
+    font-size: 16px;
+    font-weight: 600;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .day-description {
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+  .day-meta {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: #64748b;
+    flex-wrap: wrap;
+  }
+  .timeline {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #334155;
+    font-size: 11px;
+    color: #cbd5e1;
+    line-height: 1.7;
+  }
+  .timeline b { color: #60a5fa; font-weight: 600; }
+  .budget {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #334155;
+  }
+  .budget h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    letter-spacing: 0.8px;
+    margin-bottom: 12px;
+  }
+  .scenarios {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .scenario {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+  .scenario.realistic {
+    border-color: #3b82f6;
+    background: #1e3a8a20;
+  }
+  .scenario .tier {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 0.6px;
+    margin-bottom: 4px;
+  }
+  .scenario.realistic .tier { color: #60a5fa; }
+  .scenario .price {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f8fafc;
+  }
+  .scenario .per-night {
+    font-size: 10px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+  .budget-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+    border-bottom: 1px solid #1e293b;
+  }
+  .budget-row.total {
+    font-weight: 700;
+    font-size: 15px;
+    color: #f8fafc;
+    border-top: 1px solid #334155;
+    margin-top: 6px;
+    padding-top: 10px;
+  }
+  .budget-row .item { color: #cbd5e1; }
+  .budget-row .amount { color: #f8fafc; font-weight: 500; }
+  .notes {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #334155;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.6;
+  }
+  .notes h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+  .notes ul { list-style: none; padding: 0; }
+  .notes li { padding: 4px 0; padding-left: 14px; position: relative; }
+  .notes li:before { content: "•"; position: absolute; left: 0; color: #3b82f6; }
+  #map { height: 100%; width: 100%; }
+  .leaflet-container { background: #f1f5f9; }
+  .popup-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+  .popup-date {
+    font-size: 11px;
+    color: #64748b;
+    margin-bottom: 8px;
+  }
+  .popup-list {
+    font-size: 12px;
+    color: #334155;
+    line-height: 1.5;
+  }
+  .leg-tag {
+    display: inline-block;
+    background: #3b82f6;
+    color: white;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="header">
+      <h1>🌿 Chãs de Égua · Foz d'Égua</h1>
+      <div class="subtitle">Jue - Vie · 2 personas · 1 noche · Serra do Açor</div>
+      <div class="summary">
+        <div class="summary-item">
+          <div class="label">Manejo total</div>
+          <div class="value">~8h</div>
+        </div>
+        <div class="summary-item">
+          <div class="label">Km roundtrip</div>
+          <div class="value">~660 km</div>
+        </div>
+        <div class="summary-item">
+          <div class="label">Gasolina</div>
+          <div class="value">~46 L</div>
+        </div>
+        <div class="summary-item">
+          <div class="label">Peugeot 2008</div>
+          <div class="value">7 L/100</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="day" data-marker="0">
+      <div class="day-header">
+        <span class="day-num">Día 1 · <span class="leg-tag">Ida</span></span>
+        <span class="day-date">Jueves</span>
+      </div>
+      <div class="day-location">Cascais → Coimbra → Chãs de Égua</div>
+      <div class="day-description">Salida temprana de Cascais por A1. Recoger a la prima en la rodoviária de Coimbra B. Almuerzo en Coimbra, después subir a la serra por IC6 + carreteras de montaña hasta el Airbnb.</div>
+      <div class="day-meta">
+        <span>🚗 ~4h15 manejo</span>
+        <span>📍 325 km</span>
+      </div>
+      <div class="timeline">
+        <b>09:00</b> Salida Cascais, A1 norte<br>
+        <b>11:15</b> Coimbra B, recoger prima<br>
+        <b>12:30</b> Almuerzo centro Coimbra (Sé Velha, Baixa)<br>
+        <b>14:30</b> Salida IC6 → Arganil → serra<br>
+        <b>16:30</b> Check-in Airbnb Chãs de Égua<br>
+        <b>17:30</b> Caminata a Foz d'Égua (15-20 min a pie)<br>
+        <b>20:30</b> Cena: Restaurante O Espigueiro do Piódão o local en Chãs
+      </div>
+    </div>
+
+    <div class="day" data-marker="1">
+      <div class="day-header">
+        <span class="day-num">Día 1 noche · <span class="leg-tag">Base</span></span>
+        <span class="day-date">Jue noche</span>
+      </div>
+      <div class="day-location">Airbnb Chãs de Égua</div>
+      <div class="day-description">Aldea de xisto en la Serra do Açor. Largo Comendador Artur dos Santos Pereira. Cero ruido, cielo estrellado, ideal para descansar después del manejo.</div>
+      <div class="day-meta">
+        <span>🛏️ 1 noche</span>
+        <span>🌲 700 m altitud</span>
+      </div>
+    </div>
+
+    <div class="day" data-marker="2">
+      <div class="day-header">
+        <span class="day-num">Día 2 · <span class="leg-tag">Foz + Piódão</span></span>
+        <span class="day-date">Viernes mañana</span>
+      </div>
+      <div class="day-location">Foz d'Égua · Piódão</div>
+      <div class="day-description">Mañana relajada. Bajar a Foz d'Égua a las pozas (puentes peatonales, agua fría cristalina, ideal para baño si hace calor). Luego Piódão, la aldea de xisto más famosa de Portugal, 10 min en auto.</div>
+      <div class="day-meta">
+        <span>🚶 Foz d'Égua a pie</span>
+        <span>🚗 Piódão 10 min</span>
+      </div>
+      <div class="timeline">
+        <b>09:00</b> Desayuno Airbnb<br>
+        <b>10:00</b> Foz d'Égua: pozas, puentes, baño<br>
+        <b>12:00</b> Piódão: aldeia de xisto, capela, café<br>
+        <b>13:30</b> Almuerzo en Piódão (Solar dos Pachecos o O Fontinha)<br>
+        <b>15:00</b> Salida vuelta
+      </div>
+    </div>
+
+    <div class="day" data-marker="3">
+      <div class="day-header">
+        <span class="day-num">Día 2 · <span class="leg-tag">Vuelta</span></span>
+        <span class="day-date">Viernes tarde</span>
+      </div>
+      <div class="day-location">Piódão → Coimbra → Cascais</div>
+      <div class="day-description">Bajar de la serra, dejar a la prima en Coimbra (Coimbra B para bus a Porto), seguir por A1 a Cascais. Llegar antes de la noche.</div>
+      <div class="day-meta">
+        <span>🚗 ~4h15 manejo</span>
+        <span>📍 325 km</span>
+      </div>
+      <div class="timeline">
+        <b>15:00</b> Piódão → Arganil → IC6<br>
+        <b>17:00</b> Coimbra B, dejar prima<br>
+        <b>17:30</b> A1 sur hacia Lisboa<br>
+        <b>20:00</b> Cascais
+      </div>
+    </div>
+
+    <div class="budget">
+      <h2>Presupuesto · 3 escenarios</h2>
+      <div class="scenarios">
+        <div class="scenario">
+          <div class="tier">Optimista</div>
+          <div class="price">€180</div>
+          <div class="per-night">Airbnb básico · picnic</div>
+        </div>
+        <div class="scenario realistic">
+          <div class="tier">Realista</div>
+          <div class="price">€235</div>
+          <div class="per-night">Airbnb medio · 1 cena fuera</div>
+        </div>
+        <div class="scenario">
+          <div class="tier">Gastador</div>
+          <div class="price">€310</div>
+          <div class="per-night">Airbnb top · todo restaurante</div>
+        </div>
+      </div>
+
+      <h2 style="margin-top:18px">Desglose realista</h2>
+      <div class="budget-row"><span class="item">Airbnb 1 noche</span><span class="amount">€45 - €110</span></div>
+      <div class="budget-row"><span class="item">Gasolina (46 L × €1.75)</span><span class="amount">€78 - €87</span></div>
+      <div class="budget-row"><span class="item">Peajes A1 ida+vuelta</span><span class="amount">€25 - €30</span></div>
+      <div class="budget-row"><span class="item">Comida (1 almuerzo + 1 cena + desayuno)</span><span class="amount">€30 - €80</span></div>
+      <div class="budget-row"><span class="item">Buffer 10%</span><span class="amount">€18 - €30</span></div>
+      <div class="budget-row total"><span class="item">RANGO TOTAL</span><span class="amount">€180 - €310</span></div>
+    </div>
+
+    <div class="notes">
+      <h2>Notas operativas</h2>
+      <ul>
+        <li>Carga combustible llena antes de salir de Cascais. En la serra hay pocas gasolineras y caras.</li>
+        <li>El último tramo desde Arganil hasta Chãs de Égua es carretera de montaña estrecha y con curvas. Sin prisa.</li>
+        <li>Llevar zapatillas para caminar a Foz d'Égua. Las pozas tienen rocas resbaladizas.</li>
+        <li>Bus Porto → Coimbra: Rede Expressos o FlixBus, llegan a Coimbra B. ~1h15.</li>
+        <li>La prima vuelve desde Coimbra B viernes tarde, confirmar horario antes.</li>
+        <li>Señal celular en Chãs de Égua puede ser irregular. Bajar mapas offline.</li>
+      </ul>
+    </div>
+  </aside>
+
+  <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const stops = [
+    {
+      coords: [38.6979, -9.4215],
+      title: "Cascais · Salida",
+      date: "Jueves 09:00",
+      content: "Punto de partida. A1 norte hacia Coimbra. ~2h15 de manejo.",
+      color: "#3b82f6"
+    },
+    {
+      coords: [40.2110, -8.4292],
+      title: "Coimbra B · Recoger prima",
+      date: "Jueves 11:15",
+      content: "Rodoviária / estación de bus de Coimbra B. La prima llega en bus desde Porto. Almuerzo en el centro histórico antes de subir a la serra.",
+      color: "#8b5cf6"
+    },
+    {
+      coords: [40.2256, -7.7372],
+      title: "Chãs de Égua · Airbnb",
+      date: "Jueves 16:30",
+      content: "Largo Comendador Artur dos Santos Pereira.<br>Aldea de xisto en Serra do Açor. Check-in y descanso. Caminata a Foz d'Égua al atardecer.",
+      color: "#10b981"
+    },
+    {
+      coords: [40.2225, -7.7456],
+      title: "Foz d'Égua · Pozas",
+      date: "Jue tarde + Vie mañana",
+      content: "Pozas naturales con puentes peatonales. Agua fría cristalina. Caminata corta desde Chãs de Égua (~1,5 km).",
+      color: "#f59e0b"
+    },
+    {
+      coords: [40.2278, -7.8233],
+      title: "Piódão · Aldeia de xisto",
+      date: "Viernes 12:00",
+      content: "Una de las aldeas históricas más bellas de Portugal. Casas de pizarra negra. Capilla blanca. Café y almuerzo antes de bajar.",
+      color: "#ef4444"
+    }
+  ];
+
+  const excursions = [
+    { coords: [40.2200, -8.0000], name: "Arganil (paso obligado)" },
+    { coords: [40.2530, -7.7050], name: "Mirador serra" }
+  ];
+
+  const map = L.map('map').setView([40.0, -8.5], 7);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap, © CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  const markers = [];
+  stops.forEach((stop, i) => {
+    const icon = L.divIcon({
+      className: 'custom-marker',
+      html: `<div style="background:${stop.color};color:white;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);">${i+1}</div>`,
+      iconSize: [32, 32],
+      iconAnchor: [16, 16]
+    });
+    const marker = L.marker(stop.coords, { icon }).addTo(map);
+    marker.bindPopup(`
+      <div class="popup-title">${stop.title}</div>
+      <div class="popup-date">${stop.date}</div>
+      <div class="popup-list">${stop.content}</div>
+    `);
+    markers.push(marker);
+  });
+
+  excursions.forEach(ex => {
+    L.circleMarker(ex.coords, {
+      radius: 5,
+      fillColor: '#fbbf24',
+      color: '#fff',
+      weight: 2,
+      fillOpacity: 0.9
+    }).addTo(map).bindTooltip(ex.name, { permanent: false, direction: 'top' });
+  });
+
+  // Sidebar items 1 (Airbnb noche) and 2 (Foz) share the Chãs/Foz coords for clarity
+  // markers array indices: 0=Cascais, 1=Coimbra, 2=Chãs, 3=Foz, 4=Piódão
+  // Sidebar day-cards data-marker: 0=ida, 1=Airbnb noche, 2=Foz+Piódão, 3=vuelta
+  // Map them properly
+  const sidebarToMarker = [0, 2, 3, 1]; // ida→Cascais, noche→Chãs, Foz/Piódão→Foz, vuelta→Coimbra
+
+  // Route lines: Cascais → Coimbra → Chãs → (Foz) → Piódão → back
+  const route = [
+    [stops[0].coords, stops[1].coords, "#3b82f6"], // Cascais-Coimbra
+    [stops[1].coords, stops[2].coords, "#10b981"], // Coimbra-Chãs
+    [stops[2].coords, stops[3].coords, "#f59e0b"], // Chãs-Foz (caminata)
+    [stops[3].coords, stops[4].coords, "#ef4444"], // Foz-Piódão
+  ];
+  route.forEach(([a, b, color]) => {
+    L.polyline([a, b], {
+      color: color,
+      weight: 3,
+      opacity: 0.7,
+      dashArray: '8, 8'
+    }).addTo(map);
+  });
+
+  // Fit bounds
+  const allCoords = stops.map(s => s.coords);
+  map.fitBounds(allCoords, { padding: [50, 50] });
+
+  // Sidebar click → marker popup
+  document.querySelectorAll('.day').forEach((el, idx) => {
+    el.addEventListener('click', () => {
+      const markerIdx = sidebarToMarker[idx] ?? idx;
+      const m = markers[markerIdx];
+      map.flyTo(m.getLatLng(), 10, { duration: 1 });
+      setTimeout(() => m.openPopup(), 800);
+    });
+  });
+</script>
+</body>
+</html>
